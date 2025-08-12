@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Venue {
+  id        String  @id @default(cuid())
+  name      String
+  address   String?
+  timezone  String  @default("America/Mexico_City")
+  events    Event[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Event {
+  id        String  @id @default(cuid())
+  venue     Venue   @relation(fields: [venueId], references: [id])
+  venueId   String
+  name      String
+  startAt   DateTime
+  endAt     DateTime
+  seats     Seat[]
+  tickets   Ticket[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Seat {
+  id        String  @id @default(cuid())
+  event     Event   @relation(fields: [eventId], references: [id])
+  eventId   String
+  row       String?
+  number    String?
+  seatLabel String   // p.ej., "Platea A-12"
+  tickets   Ticket[]
+}
+
+enum TicketStatus {
+  available
+  held
+  sold
+  canceled
+}
+
+model Ticket {
+  id        String  @id @default(cuid())
+  event     Event   @relation(fields: [eventId], references: [id])
+  eventId   String
+  seat      Seat    @relation(fields: [seatId], references: [id])
+  seatId    String
+  status    TicketStatus @default(available)
+  price     Int
+  holds     Hold[]
+  orderItem OrderItem?
+  checkins  Checkin[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([eventId, status])
+}
+
+model Hold {
+  id           String   @id @default(cuid())
+  ticket       Ticket   @relation(fields: [ticketId], references: [id])
+  ticketId     String   @unique
+  customerName String
+  email        String
+  expiresAt    DateTime
+  holdToken    String   @unique
+  createdAt    DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+enum OrderStatus {
+  pending
+  paid
+  failed
+  refunded
+}
+
+model Order {
+  id        String   @id @default(cuid())
+  customerName String
+  email     String
+  status    OrderStatus @default(pending)
+  total     Int
+  paymentIntentId String?
+  items     OrderItem[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  order     Order  @relation(fields: [orderId], references: [id])
+  orderId   String
+  ticket    Ticket @relation(fields: [ticketId], references: [id])
+  ticketId  String @unique
+  price     Int
+}
+
+model Checkin {
+  id        String  @id @default(cuid())
+  ticket    Ticket  @relation(fields: [ticketId], references: [id])
+  ticketId  String
+  scannedAt DateTime @default(now())
+}
